@@ -1,0 +1,82 @@
+@font-face{font-family:"KFGQPC HAFS Uthmanic Script";src:url("fonts/UthmanicHafs-v-3.0.ttf") format("truetype");font-display:block}
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9e2cf,#0f1a14);
+  --paper:light-dark(#fffaf0,#1c1a15);
+  --ink:light-dark(#1d1a14,#efe6cf);
+  --muted:light-dark(#6b604b,#b3a888);
+  --green:light-dark(#14532d,#3f9a64);
+  --gold:light-dark(#b08a3e,#c9a55a);
+  --blank:light-dark(#efe4c4,#3a3322);
+  --ok:light-dark(#15803d,#4ade80);
+  --okbg:light-dark(#dcfce7,#12351f);
+  --bad:light-dark(#b91c1c,#f87171);
+  --badbg:light-dark(#fee2e2,#3b1515);
+  --quran:"KFGQPC HAFS Uthmanic Script","Amiri",serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Amiri",serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+.bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--green);color:#fff8e6;position:sticky;top:0;z-index:5}
+.bar h1{flex:1;margin:0;font-size:22px;font-weight:700;line-height:1.2}
+.icon{background:none;border:0;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:inherit}
+.score{font-size:16px;min-width:3em;text-align:left}
+
+main{max-width:620px;margin:0 auto;padding:12px 10px 28px}
+
+.mushaf{background:var(--paper);border-radius:6px;box-shadow:0 2px 10px rgb(0 0 0 / .15);padding:8px}
+.frame{border:3px double var(--gold);outline:2px solid var(--green);outline-offset:3px;margin:5px;padding:8px 10px 6px;border-radius:2px}
+.runhead{display:flex;justify-content:space-between;font-size:15px;color:var(--green);border-bottom:1px solid var(--gold);padding-bottom:2px;margin-bottom:6px}
+.lines{font-family:var(--quran);direction:rtl;color:var(--ink);font-size:var(--qs,22px);line-height:1.95;container-type:inline-size}
+.loading{font-family:"Amiri",serif;text-align:center;color:var(--muted)}
+.ln{display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap;gap:0}
+.ln.c{justify-content:center;gap:.28em}
+.w{display:inline-block;padding:0 .02em}
+.ayah{display:inline-block;color:var(--green);margin:0 .05em}
+.hdr{margin:.25em 0 .15em;border:2px solid var(--gold);background:light-dark(#f3ead2,#26231b);border-radius:6px;text-align:center;
+  font-family:"Amiri",serif;font-weight:700;color:var(--green);font-size:.72em;line-height:1.7;position:relative}
+.hdr::before,.hdr::after{content:"";position:absolute;top:50%;width:14%;height:2px;background:var(--gold)}
+.hdr::before{right:4%}.hdr::after{left:4%}
+.bsm{text-align:center}
+.folio{display:flex;justify-content:center;margin-top:4px}
+.folio span{min-width:2.4em;padding:0 .5em;border:1px solid var(--gold);border-radius:999px;font-size:15px;color:var(--green);text-align:center}
+
+.blank{position:relative;border-radius:.25em;background:var(--blank);box-shadow:inset 0 -2px 0 var(--gold);color:transparent;border:0;padding:0 .05em;margin:0;font:inherit;line-height:inherit;cursor:pointer}
+.blank::after{content:"؟";position:absolute;inset:0;display:grid;place-items:center;color:var(--gold);font-family:"Amiri",serif;font-size:.7em}
+.blank.active{outline:2px solid var(--green);outline-offset:1px}
+.blank.right{background:var(--okbg);color:var(--ok);box-shadow:inset 0 -2px 0 var(--ok);cursor:default}
+.blank.shown{background:var(--badbg);color:var(--bad);box-shadow:inset 0 -2px 0 var(--bad);cursor:default}
+.blank.right::after,.blank.shown::after{content:none}
+
+.tools{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:14px}
+.tools button,.done button,.row button{min-height:48px;border-radius:12px;border:1px solid var(--gold);background:var(--paper);font-size:17px}
+button.primary{background:var(--green);border-color:var(--green);color:#fff8e6;font-weight:700}
+button.link{display:block;margin:12px auto 0;background:none;border:0;color:var(--green);text-decoration:underline;font-size:16px;min-height:44px}
+
+.done{margin-top:12px;background:var(--okbg);border:1px solid var(--ok);border-radius:12px;padding:12px 14px;text-align:center}
+.done p{margin:0 0 8px;font-size:19px;color:var(--ok);font-weight:700}
+.done button{padding:0 22px}
+
+.sheet{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet[hidden]{display:none}
+.sheet-card{width:min(620px,100%);background:var(--paper);border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgb(0 0 0 / .2);max-height:90vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+.sheet-title{margin:0 0 10px;text-align:center;font-weight:700;color:var(--green);font-size:18px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choices button{min-height:64px;border-radius:14px;border:1.5px solid var(--gold);background:light-dark(#fff,#24211a);font-family:var(--quran);font-size:27px;line-height:1.6;padding:4px 6px}
+.choices button.wrong{border-color:var(--bad);background:var(--badbg);color:var(--bad);animation:shake .3s}
+.choices button.correct{border-color:var(--ok);background:var(--okbg);color:var(--ok)}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+form label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0;font-size:17px}
+form select,form input{min-height:44px;font-size:16px;border:1px solid var(--gold);border-radius:10px;background:light-dark(#fff,#24211a);padding:0 10px;max-width:60%}
+form input{width:9em}
+.row{display:flex;justify-content:center;margin-top:12px}.row button{padding:0 40px}
+.credit{font-size:13px;color:var(--muted);margin:14px 0 0;line-height:1.7}
+.credit a{color:var(--green)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}

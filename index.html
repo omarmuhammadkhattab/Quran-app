@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أكمل الكلمة</title>
+<meta name="claude:search" content="A Quran memorization practice page that looks like a printed Mushaf page. You choose a page or surah, a few random words on it are hidden, and you tap each blank to pick the right word from four look-alike choices. You can move between pages and hide new words.">
+<meta name="theme-color" content="#14532d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <button id="settingsBtn" class="icon" aria-label="اختر صفحة">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+  </button>
+  <h1>أكمل الكلمة</h1>
+  <span id="score" class="score" aria-live="polite"></span>
+</header>
+
+<main>
+  <article class="mushaf" id="mushaf" aria-live="polite">
+    <div class="frame">
+      <div class="runhead"><span id="headSurah"></span><span id="headJuz"></span></div>
+      <div class="lines" id="lines"><p class="loading">جارٍ التحميل…</p></div>
+      <div class="folio"><span id="folio"></span></div>
+    </div>
+  </article>
+
+  <div class="done" id="done" hidden>
+    <p id="doneText"></p>
+    <button id="againBtn" class="primary">كلمات أخرى</button>
+  </div>
+
+  <nav class="tools">
+    <button id="nextBtn" aria-label="الصفحة التالية">التالية ›</button>
+    <button id="newBtn" class="primary">اختر صفحة</button>
+    <button id="prevBtn" aria-label="الصفحة السابقة">‹ السابقة</button>
+  </nav>
+  <button id="retryBtn" class="link">أخفِ كلمات أخرى في هذه الصفحة</button>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <p id="sheetTitle" class="sheet-title">اختر الكلمة الصحيحة</p>
+    <div class="choices" id="choices"></div>
+    <button id="showBtn" class="link">أظهر الإجابة</button>
+  </div>
+</div>
+
+<div class="sheet" id="settings" hidden>
+  <form class="sheet-card" id="settingsForm" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <p id="setTitle" class="sheet-title">اختر الصفحة</p>
+    <label>السورة <select id="surahSel"></select></label>
+    <label>أو رقم الصفحة
+      <input id="pageInput" type="number" inputmode="numeric" min="1" max="604" placeholder="١ – ٦٠٤">
+    </label>
+    <label>عدد الكلمات المخفية
+      <select id="countSel"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select>
+    </label>
+    <div class="row">
+      <button type="submit" class="primary">افتح الصفحة</button>
+    </div>
+    <p class="credit">نص المصحف وخطه من مجمع الملك فهد لطباعة المصحف الشريف (رواية حفص، الإصدار ٣)، مأخوذان من مشروع
+      <a href="https://quran.ws" target="_blank" rel="noopener">quran-text</a>
+      بترخيص <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>، ونُقلا كما هما دون تغيير.</p>
+  </form>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
