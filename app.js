@@ -5,7 +5,7 @@ const AYAH = n => '۝' + AR(n);
 const KEY = 'akmil-settings-v1';
 const chunks = {};
 let meta = null, alike = [], page = null, blanks = [], current = null;
-let settings = { count: 2, page: 0, mode: 'fill' };
+let settings = { count: 2, page: 0, mode: 'fill', from: 0 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 let bld = null; // rebuild-the-page state
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
@@ -19,19 +19,32 @@ async function loadPage(n) {
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-async function show(n) {
+// from: the surah chosen in the picker; practice on that page starts at its header (0 = whole page)
+let showSeq = 0, want = 0;   // want: the page last asked for, so quick taps on next/prev count from it
+async function show(n, from = 0) {
   n = Math.max(1, Math.min(meta.pages, n));
+  want = n;
+  const seq = ++showSeq;
   $('lines').innerHTML = '<p class="loading">جارٍ التحميل…</p>';
-  try { page = await loadPage(n); } catch (e) { $('lines').innerHTML = '<p class="loading">تعذّر تحميل الصفحة. حاول مرة أخرى.</p>'; return; }
-  settings.page = page.n; save();
+  let p;
+  try { p = await loadPage(n); } catch (e) { if (seq === showSeq) $('lines').innerHTML = '<p class="loading">تعذّر تحميل الصفحة. حاول مرة أخرى.</p>'; return; }
+  if (seq !== showSeq) return;   // a newer page was asked for meanwhile
+  page = p;
+  settings.page = page.n; settings.from = page.r.some(r => r.h === +from) ? +from : 0; save();
   render();
   window.scrollTo({ top: 0 });
+}
+
+// index of the first row that is practised: the chosen surah's header, or the top of the page
+function startRow() {
+  const i = settings.from ? page.r.findIndex(r => r.h === settings.from) : 0;
+  return i < 0 ? 0 : i;
 }
 
 // words on this page that may be hidden (very short words like من and في are left out)
 function eligible() {
   const out = [];
-  for (const r of page.r) if (r.w) for (const w of r.w) {
+  for (const r of page.r.slice(startRow())) if (r.w) for (const w of r.w) {
     if (w[5].length < 3) continue;
     out.push(w);
   }
@@ -48,18 +61,20 @@ function pickBlanks() {
 // draws the page in Mushaf layout; makeWord(w) returns the element for one word
 function drawPage(makeWord) {
   const box = $('lines'); box.textContent = '';
-  const centered = page.n <= 2, out = [];
+  const centered = page.n <= 2, out = [], start = startRow();
   page.r.forEach((r, i) => {
+    const pre = i < start;
     if (r.h) {
       const d = document.createElement('div'); d.className = 'hdr';
-      d.textContent = 'سُورَةُ ' + meta.surahs[r.h - 1].ar; box.append(d); return;
+      d.textContent = 'سُورَةُ ' + meta.surahs[r.h - 1].ar; if (pre) d.classList.add('pre'); box.append(d); return;
     }
     if (r.b) {
-      const d = document.createElement('div'); d.className = 'ln c bsm';
+      const d = document.createElement('div'); d.className = 'ln c bsm'; if (pre) d.classList.add('pre');
       meta.basm.forEach(t => { const s = document.createElement('span'); s.className = 'w'; s.textContent = t; d.append(s); });
       box.append(d); return;
     }
     const ln = document.createElement('div'); ln.className = 'ln';
+    if (pre) ln.classList.add('pre');
     const next = page.r[i + 1];
     const lastOfSurah = (next && next.h) || (!next && page.e);
     if (centered || lastOfSurah) ln.classList.add('c');
@@ -79,7 +94,7 @@ function drawPage(makeWord) {
       } else ln.append(el);
       items.push({ w, el, parts });
     }
-    box.append(ln); out.push({ el: ln, items });
+    box.append(ln); out.push({ el: ln, items, pre });
   });
   const names = page.s.map(s => meta.surahs[s - 1].ar);
   $('headSurah').textContent = 'سورة ' + names.join(' · ');
@@ -137,7 +152,7 @@ function makeGroups(lines) {
       parts.push(ay.slice(s, cut)); s = cut;
     }
     parts.push(ay.slice(s));
-    parts.forEach((items, k) => groups.push({ items, num, part: k + 1, parts: parts.length }));
+    parts.forEach((items, k) => groups.push({ items, ayah: ay, num, part: k + 1, parts: parts.length }));
   }
   return groups;
 }
@@ -145,7 +160,7 @@ function makeGroups(lines) {
 function renderBuild() {
   blanks = [];
   $('done').hidden = true;
-  const lines = drawPage(() => { const s = document.createElement('span'); s.className = 'w'; return s; });
+  const lines = drawPage(() => { const s = document.createElement('span'); s.className = 'w'; return s; }).filter(L => !L.pre);
   for (const L of lines) {
     L.el.classList.add('todo'); L.left = L.items.length;
     for (const it of L.items) { it.parts.forEach(p => p.classList.add('hid')); it.misses = 0; it.hinted = false; }
@@ -155,9 +170,9 @@ function renderBuild() {
   startGroup();
 }
 
-// look-alike extras for a group: taken from the words prepared for each spot in it, never one of its own words
+// look-alike extras for a group: taken from the words prepared for each spot in it, never a word of its own ayah
 function groupExtras(G) {
-  const inG = new Set(G.items.map(it => it.w[2]));
+  const inG = new Set((G.ayah || G.items).map(it => it.w[2]));
   const pool = [];
   for (const it of G.items) for (const i of (it.w[6] || []).slice(0, 2)) { const t = alike[i]; if (t && !inG.has(t)) pool.push(t); }
   const want = G.items.length <= 3 ? 2 : 3, picks = [];
@@ -185,6 +200,7 @@ function scrollToNext() {
 function startGroup() {
   const G = bld.groups[bld.gi];
   markLines();
+  bld.busy = false;
   if (!G) { finishBuild(); return; }
   bld.wi = 0;
   const tiles = shuffle([...G.items.map(it => ({ t: it.w[2], extra: false })), ...groupExtras(G).map(t => ({ t, extra: true }))]);
@@ -214,13 +230,13 @@ function placeNext(tile) {
   bld.wi++;
   if (bld.wi >= G.items.length) {
     bld.tiles.forEach(t => { t.btn.disabled = true; });
-    bld.gi++;
+    bld.gi++; bld.wi = 0; bld.busy = true;
     setTimeout(startGroup, 300);
   } else if (G.items[bld.wi].L !== it.L) scrollToNext();
 }
 
 function tapTile(tile) {
-  const G = bld.groups[bld.gi]; if (!G || tile.used) return;
+  const G = bld.groups[bld.gi]; if (!G || tile.used || bld.busy) return;
   const it = G.items[bld.wi]; if (!it) return;
   if (!tile.extra && tile.t === it.w[2]) { placeNext(tile); return; }
   bld.mistakes++; it.misses++;
@@ -231,7 +247,7 @@ function tapTile(tile) {
 }
 
 function hintNext() {
-  const G = bld && bld.groups[bld.gi]; if (!G) return;
+  const G = bld && bld.groups[bld.gi]; if (!G || bld.busy) return;
   const it = G.items[bld.wi]; if (!it) return;
   const tile = bld.tiles.find(t => !t.used && !t.extra && t.t === it.w[2]); if (!tile) return;
   it.hinted = true; bld.hints++;
@@ -354,8 +370,8 @@ function reveal() {
 // choosing a page
 function fillSettings() {
   $('surahSel').innerHTML = '<option value="">—</option>' + meta.surahs.map(s => `<option value="${s.n}">${AR(s.n)}. ${s.ar}</option>`).join('');
-  const cur = page ? page.s[0] : '';
-  $('surahSel').value = page && meta.surahs[cur - 1].p === page.n ? cur : '';
+  const top = page && page.r[0].h;
+  $('surahSel').value = !page ? '' : settings.from || top || '';
   $('countSel').value = settings.count; $('pageInput').value = '';
 }
 function openPicker() { fillSettings(); $('settings').hidden = false; }
@@ -366,10 +382,11 @@ $('settingsForm').addEventListener('submit', e => {
   e.preventDefault();
   const countChanged = settings.count !== +$('countSel').value;
   settings.count = +$('countSel').value; save();
-  const p = parseInt($('pageInput').value, 10), s = +$('surahSel').value;
+  const raw = $('pageInput').value.trim(), p = parseInt(raw, 10), s = +$('surahSel').value;
+  if (raw && !(p >= 1 && p <= meta.pages)) { $('pageInput').focus(); return; }   // keep the picker open on a page number out of range
   $('settings').hidden = true;
-  if (p >= 1 && p <= meta.pages) show(p);
-  else if (s) show(meta.surahs[s - 1].p);
+  if (raw) show(p);
+  else if (s) show(meta.surahs[s - 1].p, s);
   else if (countChanged && page) render();
 });
 for (const id of ['sheet', 'settings']) $(id).addEventListener('click', e => { if (e.target.id === id) { if (id === 'sheet') closeSheet(); else $(id).hidden = true; } });
@@ -377,8 +394,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('sh
 $('showBtn').addEventListener('click', reveal);
 $('newBtn').addEventListener('click', openPicker);
 $('againBtn').addEventListener('click', () => { if (page) render(); });
-$('nextBtn').addEventListener('click', () => show(page.n + 1));
-$('prevBtn').addEventListener('click', () => show(page.n - 1));
+$('nextBtn').addEventListener('click', () => show((want || page.n) + 1));
+$('prevBtn').addEventListener('click', () => show((want || page.n) - 1));
 $('retryBtn').addEventListener('click', () => { if (page) render(); });
 $('modeFill').addEventListener('click', () => { if (settings.mode !== 'fill') { setMode('fill'); if (page) render(); } });
 $('modeBuild').addEventListener('click', () => { if (settings.mode !== 'build') { setMode('build'); if (page) render(); } });
@@ -394,7 +411,7 @@ setMode(settings.mode);
     ]);
     // open where you left off; the first time, start on page 1 and ask which page you want
     const last = +settings.page;
-    if (last >= 1 && last <= meta.pages) show(last);
+    if (last >= 1 && last <= meta.pages) show(last, settings.from);
     else { await show(1); openPicker(); }
   } catch (e) { $('lines').innerHTML = '<p class="loading">تعذّر تحميل البيانات.</p>'; }
 })();
