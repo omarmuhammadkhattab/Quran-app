@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>أكمل الكلمة</title>
-<meta name="claude:search" content="A Quran memorization practice page that looks like a printed Mushaf page. You choose a page or surah, a few random words on it are hidden, and you tap each blank to pick the right word from four look-alike choices. You can move between pages and hide new words.">
+<meta name="claude:search" content="A Quran memorization practice page that looks like a printed Mushaf page. You choose a page or surah, a few random words on it are hidden, and you tap each blank to pick the right word from four look-alike choices. You can move between pages and hide new words. A second mode, rebuild the page, starts the page blank and you rebuild it line by line by tapping that line's shuffled words in order, with a few look-alike extras mixed in.">
 <meta name="theme-color" content="#14532d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
@@ -15,11 +15,15 @@
   <button id="settingsBtn" class="icon" aria-label="اختر صفحة">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
   </button>
-  <h1>أكمل الكلمة</h1>
+  <h1 id="appTitle">أكمل الكلمة</h1>
   <span id="score" class="score" aria-live="polite"></span>
 </header>
 
 <main>
+  <div class="modes" role="group" aria-label="طريقة التدريب">
+    <button id="modeFill" type="button" aria-pressed="true">أكمل الكلمة</button>
+    <button id="modeBuild" type="button" aria-pressed="false">رتّب الصفحة</button>
+  </div>
   <article class="mushaf" id="mushaf" aria-live="polite">
     <div class="frame">
       <div class="runhead"><span id="headSurah"></span><span id="headJuz"></span></div>
@@ -41,6 +45,12 @@
   <button id="retryBtn" class="link">أخفِ كلمات أخرى في هذه الصفحة</button>
 </main>
 
+<div class="tray" id="tray" hidden>
+  <p class="tray-title">اضغط كلمات السطر بالترتيب</p>
+  <div class="tiles" id="tiles"></div>
+  <button id="hintBtn" type="button" class="link">أظهر الكلمة التالية</button>
+</div>
+
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <p id="sheetTitle" class="sheet-title">اختر الكلمة الصحيحة</p>
@@ -56,7 +66,7 @@
     <label>أو رقم الصفحة
       <input id="pageInput" type="number" inputmode="numeric" min="1" max="604" placeholder="١ – ٦٠٤">
     </label>
-    <label>عدد الكلمات المخفية
+    <label id="countRow">عدد الكلمات المخفية
       <select id="countSel"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select>
     </label>
     <div class="row">

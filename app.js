@@ -5,8 +5,9 @@ const AYAH = n => '۝' + AR(n);
 const KEY = 'akmil-settings-v1';
 const chunks = {};
 let meta = null, alike = [], page = null, blanks = [], current = null;
-let settings = { count: 2, page: 0 };
+let settings = { count: 2, page: 0, mode: 'fill' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+let bld = null; // rebuild-the-page state
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
 
 const getJson = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); };
@@ -44,12 +45,10 @@ function pickBlanks() {
   return new Set(picked);
 }
 
-function render() {
-  const hide = pickBlanks();
-  blanks = [];
-  $('done').hidden = true;
+// draws the page in Mushaf layout; makeWord(w) returns the element for one word
+function drawPage(makeWord) {
   const box = $('lines'); box.textContent = '';
-  const centered = page.n <= 2;
+  const centered = page.n <= 2, out = [];
   page.r.forEach((r, i) => {
     if (r.h) {
       const d = document.createElement('div'); d.className = 'hdr';
@@ -64,34 +63,165 @@ function render() {
     const next = page.r[i + 1];
     const lastOfSurah = (next && next.h) || (!next && page.e);
     if (centered || lastOfSurah) ln.classList.add('c');
+    const items = [];
     for (const w of r.w) {
-      const [pos, before, text, after, ayah] = w;
-      if (before) { const b = document.createElement('span'); b.className = 'w'; b.textContent = before; ln.append(b); }
-      let el;
-      if (hide.has(pos)) {
-        el = document.createElement('button'); el.type = 'button'; el.className = 'w blank';
-        el.setAttribute('aria-label', 'كلمة مخفية، اضغط للاختيار');
-        const item = { el, w, tries: 0, state: 'open' };
-        el.addEventListener('click', () => openChoices(item));
-        blanks.push(item);
-      } else { el = document.createElement('span'); el.className = 'w'; }
-      el.textContent = text + after;
+      const [, before, text, after, ayah] = w;
+      const parts = [];
+      if (before) { const b = document.createElement('span'); b.className = 'w'; b.textContent = before; ln.append(b); parts.push(b); }
+      const el = makeWord(w);
+      el.textContent = text + after; parts.push(el);
       if (ayah) {
         // keep the word and its ayah number on one unit so they never split
         const g = document.createElement('span'); g.className = 'w';
         g.append(el);
-        const a = document.createElement('span'); a.className = 'ayah'; a.textContent = AYAH(ayah); g.append(a);
+        const a = document.createElement('span'); a.className = 'ayah'; a.textContent = AYAH(ayah); g.append(a); parts.push(a);
         ln.append(g);
       } else ln.append(el);
+      items.push({ w, el, parts });
     }
-    box.append(ln);
+    box.append(ln); out.push({ el: ln, items });
   });
   const names = page.s.map(s => meta.surahs[s - 1].ar);
   $('headSurah').textContent = 'سورة ' + names.join(' · ');
   $('headJuz').textContent = 'الجزء ' + AR(page.j);
   $('folio').textContent = AR(page.n);
   $('prevBtn').disabled = page.n <= 1; $('nextBtn').disabled = page.n >= meta.pages;
-  fit(); score();
+  fit();
+  return out;
+}
+
+function render() { if (settings.mode === 'build') renderBuild(); else renderFill(); }
+
+// mode 1: a few words are hidden, pick each from look-alike choices
+function renderFill() {
+  const hide = pickBlanks();
+  blanks = [];
+  $('done').hidden = true; $('tray').hidden = true;
+  drawPage(w => {
+    if (!hide.has(w[0])) { const s = document.createElement('span'); s.className = 'w'; return s; }
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'w blank';
+    el.setAttribute('aria-label', 'كلمة مخفية، اضغط للاختيار');
+    const item = { el, w, tries: 0, state: 'open' };
+    el.addEventListener('click', () => openChoices(item));
+    blanks.push(item);
+    return el;
+  });
+  score();
+}
+
+// mode 2: the page starts blank and you rebuild it line by line from that line's shuffled words plus a few look-alikes
+function renderBuild() {
+  blanks = [];
+  $('done').hidden = true;
+  const lines = drawPage(() => { const s = document.createElement('span'); s.className = 'w'; return s; });
+  for (const L of lines) {
+    L.el.classList.add('todo');
+    for (const it of L.items) { it.parts.forEach(p => p.classList.add('hid')); it.misses = 0; it.hinted = false; }
+  }
+  bld = { lines, li: 0, wi: 0, mistakes: 0, hints: 0 };
+  $('tray').hidden = false;
+  startLine();
+}
+
+// look-alike extras for a line: taken from the words prepared for each spot on it, never a word of the line itself
+function lineExtras(L) {
+  const inLine = new Set(L.items.map(it => it.w[2]));
+  const pool = [];
+  for (const it of L.items) for (const i of (it.w[6] || []).slice(0, 2)) { const t = alike[i]; if (t && !inLine.has(t)) pool.push(t); }
+  const want = L.items.length <= 3 ? 2 : 3, picks = [];
+  for (const t of shuffle(pool)) { if (picks.length >= want) break; if (!picks.includes(t)) picks.push(t); }
+  if (picks.length < want) {
+    // rare: fill from other words on this page
+    const others = [];
+    for (const r of page.r) if (r.w) for (const x of r.w) if (!inLine.has(x[2]) && !picks.includes(x[2]) && !others.includes(x[2])) others.push(x[2]);
+    picks.push(...shuffle(others).slice(0, want - picks.length));
+  }
+  return picks;
+}
+
+function startLine() {
+  const L = bld.lines[bld.li];
+  bld.lines.forEach((x, i) => x.el.classList.toggle('cur', i === bld.li));
+  if (!L) { finishBuild(); return; }
+  bld.wi = 0;
+  const tiles = shuffle([...L.items.map(it => ({ t: it.w[2], extra: false })), ...lineExtras(L).map(t => ({ t, extra: true }))]);
+  const box = $('tiles'); box.textContent = '';
+  for (const tile of tiles) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tile'; b.textContent = tile.t;
+    tile.btn = b;
+    b.addEventListener('click', () => tapTile(tile));
+    box.append(b);
+  }
+  bld.tiles = tiles;
+  buildScore();
+  requestAnimationFrame(() => {
+    document.documentElement.style.setProperty('--tray-h', $('tray').offsetHeight + 'px');
+    L.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+}
+
+function placeNext(tile) {
+  const L = bld.lines[bld.li], it = L.items[bld.wi];
+  it.parts.forEach(p => p.classList.remove('hid'));
+  if (it.misses || it.hinted) it.el.classList.add('miss');
+  tile.used = true; tile.btn.disabled = true; tile.btn.classList.add('used');
+  bld.wi++;
+  buildScore();
+  if (bld.wi >= L.items.length) {
+    L.el.classList.remove('todo');
+    bld.tiles.forEach(t => { t.btn.disabled = true; });
+    bld.li++;
+    setTimeout(startLine, 300);
+  }
+}
+
+function tapTile(tile) {
+  const L = bld.lines[bld.li]; if (!L || tile.used) return;
+  const it = L.items[bld.wi]; if (!it) return;
+  if (!tile.extra && tile.t === it.w[2]) { placeNext(tile); return; }
+  bld.mistakes++; it.misses++;
+  const b = tile.btn;
+  b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
+  if (tile.extra) { tile.used = true; b.disabled = true; b.classList.add('gone'); }
+  else setTimeout(() => b.classList.remove('wrong'), 700);
+  buildScore();
+}
+
+function hintNext() {
+  const L = bld && bld.lines[bld.li]; if (!L) return;
+  const it = L.items[bld.wi]; if (!it) return;
+  const tile = bld.tiles.find(t => !t.used && !t.extra && t.t === it.w[2]); if (!tile) return;
+  it.hinted = true; bld.hints++;
+  placeNext(tile);
+}
+
+function buildScore() {
+  const total = bld.lines.length;
+  $('score').textContent = total ? AR(Math.min(bld.li + 1, total)) + ' / ' + AR(total) : '';
+}
+
+function finishBuild() {
+  $('tray').hidden = true;
+  const total = bld.lines.length;
+  $('score').textContent = total ? '✓ ' + AR(total) + ' / ' + AR(total) : '';
+  $('doneText').textContent = !bld.mistakes && !bld.hints ? 'أحسنت! رتّبت الصفحة كلها دون خطأ' :
+    'اكتملت الصفحة. الأخطاء: ' + AR(bld.mistakes) + (bld.hints ? ' · كلمات أظهرتها: ' + AR(bld.hints) : '');
+  $('done').hidden = false;
+  $('done').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// switching between the two modes
+function setMode(m) {
+  settings.mode = m === 'build' ? 'build' : 'fill'; save();
+  const b = settings.mode === 'build';
+  $('modeFill').setAttribute('aria-pressed', String(!b));
+  $('modeBuild').setAttribute('aria-pressed', String(b));
+  document.body.classList.toggle('building', b);
+  $('appTitle').textContent = b ? 'رتّب الصفحة' : 'أكمل الكلمة';
+  $('retryBtn').textContent = b ? 'ابدأ ترتيب الصفحة من جديد' : 'أخفِ كلمات أخرى في هذه الصفحة';
+  $('againBtn').textContent = b ? 'أعد ترتيب الصفحة' : 'كلمات أخرى';
+  $('countRow').hidden = b;
+  if (!b) $('tray').hidden = true;
 }
 
 // size the Quran text so the longest line fits the page width
@@ -207,6 +337,10 @@ $('againBtn').addEventListener('click', () => { if (page) render(); });
 $('nextBtn').addEventListener('click', () => show(page.n + 1));
 $('prevBtn').addEventListener('click', () => show(page.n - 1));
 $('retryBtn').addEventListener('click', () => { if (page) render(); });
+$('modeFill').addEventListener('click', () => { if (settings.mode !== 'fill') { setMode('fill'); if (page) render(); } });
+$('modeBuild').addEventListener('click', () => { if (settings.mode !== 'build') { setMode('build'); if (page) render(); } });
+$('hintBtn').addEventListener('click', hintNext);
+setMode(settings.mode);
 
 (async () => {
   try {
