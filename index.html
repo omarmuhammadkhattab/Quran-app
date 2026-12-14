@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>أكمل الكلمة</title>
-<meta name="claude:search" content="A Quran memorization practice page that looks like a printed Mushaf page. You choose a page or surah, a few random words on it are hidden, and you tap each blank to pick the right word from four look-alike choices. You can move between pages and hide new words. A second mode, rebuild the page, starts the page blank and you rebuild it line by line by tapping that line's shuffled words in order, with a few look-alike extras mixed in.">
+<meta name="claude:search" content="A Quran memorization practice page that looks like a printed Mushaf page. You choose a page or surah, a few random words on it are hidden, and you tap each blank to pick the right word from four look-alike choices. You can move between pages and hide new words. A second mode, rebuild the page, starts the page blank and you rebuild it ayah by ayah by tapping that ayah's shuffled words in order, with a few look-alike extras mixed in.">
 <meta name="theme-color" content="#14532d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
@@ -46,7 +46,7 @@
 </main>
 
 <div class="tray" id="tray" hidden>
-  <p class="tray-title">اضغط كلمات السطر بالترتيب</p>
+  <p class="tray-title" id="trayTitle">رتّب كلمات الآية</p>
   <div class="tiles" id="tiles"></div>
   <button id="hintBtn" type="button" class="link">أظهر الكلمة التالية</button>
 </div>

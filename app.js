@@ -109,42 +109,85 @@ function renderFill() {
   score();
 }
 
-// mode 2: the page starts blank and you rebuild it line by line from that line's shuffled words plus a few look-alikes
+// mode 2: the page starts blank and you rebuild it ayah by ayah from that ayah's shuffled words plus a few look-alikes
+const MAX_GROUP = 16;              // a longer ayah comes in parts of at most this many words
+const STOP = /[ۖۗۘۙۚۛۜ]/;            // stop signs: a long ayah is split after one of these where possible
+
+function makeGroups(lines) {
+  const flat = [];
+  for (const L of lines) for (const it of L.items) { it.L = L; flat.push(it); }
+  const ayahs = [];
+  let cur = [];
+  for (const it of flat) { cur.push(it); if (it.w[4]) { ayahs.push(cur); cur = []; } }
+  if (cur.length) ayahs.push(cur);   // an ayah that runs on to the next page
+  const groups = [];
+  for (const ay of ayahs) {
+    const num = ay[ay.length - 1].w[4] || 0;
+    const parts = [];
+    let s = 0;
+    while (ay.length - s > MAX_GROUP) {
+      const left = ay.length - s, n = Math.ceil(left / MAX_GROUP), ideal = Math.ceil(left / n);
+      let cut = -1, best = 1e9;
+      for (let i = s + 4; i < s + MAX_GROUP; i++) {
+        if (!STOP.test(ay[i].w[3]) || ay.length - (i + 1) < 4) continue;
+        const d = Math.abs(i + 1 - s - ideal);
+        if (d < best) { best = d; cut = i + 1; }
+      }
+      if (cut < 0) cut = s + ideal;
+      parts.push(ay.slice(s, cut)); s = cut;
+    }
+    parts.push(ay.slice(s));
+    parts.forEach((items, k) => groups.push({ items, num, part: k + 1, parts: parts.length }));
+  }
+  return groups;
+}
+
 function renderBuild() {
   blanks = [];
   $('done').hidden = true;
   const lines = drawPage(() => { const s = document.createElement('span'); s.className = 'w'; return s; });
   for (const L of lines) {
-    L.el.classList.add('todo');
+    L.el.classList.add('todo'); L.left = L.items.length;
     for (const it of L.items) { it.parts.forEach(p => p.classList.add('hid')); it.misses = 0; it.hinted = false; }
   }
-  bld = { lines, li: 0, wi: 0, mistakes: 0, hints: 0 };
+  bld = { lines, groups: makeGroups(lines), gi: 0, wi: 0, mistakes: 0, hints: 0 };
   $('tray').hidden = false;
-  startLine();
+  startGroup();
 }
 
-// look-alike extras for a line: taken from the words prepared for each spot on it, never a word of the line itself
-function lineExtras(L) {
-  const inLine = new Set(L.items.map(it => it.w[2]));
+// look-alike extras for a group: taken from the words prepared for each spot in it, never one of its own words
+function groupExtras(G) {
+  const inG = new Set(G.items.map(it => it.w[2]));
   const pool = [];
-  for (const it of L.items) for (const i of (it.w[6] || []).slice(0, 2)) { const t = alike[i]; if (t && !inLine.has(t)) pool.push(t); }
-  const want = L.items.length <= 3 ? 2 : 3, picks = [];
+  for (const it of G.items) for (const i of (it.w[6] || []).slice(0, 2)) { const t = alike[i]; if (t && !inG.has(t)) pool.push(t); }
+  const want = G.items.length <= 3 ? 2 : 3, picks = [];
   for (const t of shuffle(pool)) { if (picks.length >= want) break; if (!picks.includes(t)) picks.push(t); }
   if (picks.length < want) {
     // rare: fill from other words on this page
     const others = [];
-    for (const r of page.r) if (r.w) for (const x of r.w) if (!inLine.has(x[2]) && !picks.includes(x[2]) && !others.includes(x[2])) others.push(x[2]);
+    for (const r of page.r) if (r.w) for (const x of r.w) if (!inG.has(x[2]) && !picks.includes(x[2]) && !others.includes(x[2])) others.push(x[2]);
     picks.push(...shuffle(others).slice(0, want - picks.length));
   }
   return picks;
 }
 
-function startLine() {
-  const L = bld.lines[bld.li];
-  bld.lines.forEach((x, i) => x.el.classList.toggle('cur', i === bld.li));
-  if (!L) { finishBuild(); return; }
+function markLines() {
+  const G = bld.groups[bld.gi];
+  const on = new Set(G ? G.items.map(it => it.L) : []);
+  bld.lines.forEach(L => L.el.classList.toggle('cur', on.has(L)));
+}
+
+function scrollToNext() {
+  const G = bld.groups[bld.gi], it = G && G.items[bld.wi];
+  if (it) it.L.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function startGroup() {
+  const G = bld.groups[bld.gi];
+  markLines();
+  if (!G) { finishBuild(); return; }
   bld.wi = 0;
-  const tiles = shuffle([...L.items.map(it => ({ t: it.w[2], extra: false })), ...lineExtras(L).map(t => ({ t, extra: true }))]);
+  const tiles = shuffle([...G.items.map(it => ({ t: it.w[2], extra: false })), ...groupExtras(G).map(t => ({ t, extra: true }))]);
   const box = $('tiles'); box.textContent = '';
   for (const tile of tiles) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tile'; b.textContent = tile.t;
@@ -153,56 +196,56 @@ function startLine() {
     box.append(b);
   }
   bld.tiles = tiles;
+  $('trayTitle').textContent = (G.num ? 'رتّب كلمات الآية ' + AR(G.num) : 'رتّب كلمات الآية') +
+    (G.parts > 1 ? ' (الجزء ' + AR(G.part) + ' من ' + AR(G.parts) + ')' : '');
   buildScore();
   requestAnimationFrame(() => {
     document.documentElement.style.setProperty('--tray-h', $('tray').offsetHeight + 'px');
-    L.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    scrollToNext();
   });
 }
 
 function placeNext(tile) {
-  const L = bld.lines[bld.li], it = L.items[bld.wi];
+  const G = bld.groups[bld.gi], it = G.items[bld.wi];
   it.parts.forEach(p => p.classList.remove('hid'));
   if (it.misses || it.hinted) it.el.classList.add('miss');
+  if (--it.L.left === 0) it.L.el.classList.remove('todo');
   tile.used = true; tile.btn.disabled = true; tile.btn.classList.add('used');
   bld.wi++;
-  buildScore();
-  if (bld.wi >= L.items.length) {
-    L.el.classList.remove('todo');
+  if (bld.wi >= G.items.length) {
     bld.tiles.forEach(t => { t.btn.disabled = true; });
-    bld.li++;
-    setTimeout(startLine, 300);
-  }
+    bld.gi++;
+    setTimeout(startGroup, 300);
+  } else if (G.items[bld.wi].L !== it.L) scrollToNext();
 }
 
 function tapTile(tile) {
-  const L = bld.lines[bld.li]; if (!L || tile.used) return;
-  const it = L.items[bld.wi]; if (!it) return;
+  const G = bld.groups[bld.gi]; if (!G || tile.used) return;
+  const it = G.items[bld.wi]; if (!it) return;
   if (!tile.extra && tile.t === it.w[2]) { placeNext(tile); return; }
   bld.mistakes++; it.misses++;
   const b = tile.btn;
   b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
   if (tile.extra) { tile.used = true; b.disabled = true; b.classList.add('gone'); }
   else setTimeout(() => b.classList.remove('wrong'), 700);
-  buildScore();
 }
 
 function hintNext() {
-  const L = bld && bld.lines[bld.li]; if (!L) return;
-  const it = L.items[bld.wi]; if (!it) return;
+  const G = bld && bld.groups[bld.gi]; if (!G) return;
+  const it = G.items[bld.wi]; if (!it) return;
   const tile = bld.tiles.find(t => !t.used && !t.extra && t.t === it.w[2]); if (!tile) return;
   it.hinted = true; bld.hints++;
   placeNext(tile);
 }
 
 function buildScore() {
-  const total = bld.lines.length;
-  $('score').textContent = total ? AR(Math.min(bld.li + 1, total)) + ' / ' + AR(total) : '';
+  const total = bld.groups.length;
+  $('score').textContent = total ? AR(Math.min(bld.gi + 1, total)) + ' / ' + AR(total) : '';
 }
 
 function finishBuild() {
   $('tray').hidden = true;
-  const total = bld.lines.length;
+  const total = bld.groups.length;
   $('score').textContent = total ? '✓ ' + AR(total) + ' / ' + AR(total) : '';
   $('doneText').textContent = !bld.mistakes && !bld.hints ? 'أحسنت! رتّبت الصفحة كلها دون خطأ' :
     'اكتملت الصفحة. الأخطاء: ' + AR(bld.mistakes) + (bld.hints ? ' · كلمات أظهرتها: ' + AR(bld.hints) : '');

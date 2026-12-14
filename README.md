@@ -6,8 +6,9 @@ from four choices. The wrong choices are look-alikes prepared for each spot: wor
 words used in the same place elsewhere in the Quran, or the same word with a different ending.
 The app reopens on the last page you chose.
 
-A second mode, "رتّب الصفحة" (rebuild the page), starts the page blank. You rebuild it line by line: under the page
-are that line's words, shuffled, with two or three look-alike extras mixed in. Tap the words in order; a right word
+A second mode, "رتّب الصفحة" (rebuild the page), starts the page blank. You rebuild it ayah by ayah: under the page
+are that ayah's words, shuffled, with two or three look-alike extras mixed in. An ayah longer than 16 words comes in
+parts, split at a stop sign where possible. Tap the words in order; a right word
 takes its place in the line, a wrong one shakes. Words you missed or revealed stay red so you can see weak spots.
 Switch modes with the buttons above the page; the app remembers your choice.
 
