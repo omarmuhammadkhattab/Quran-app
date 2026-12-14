@@ -75,6 +75,7 @@ button.link{display:block;margin:12px auto 0;background:none;border:0;color:var(
 form label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0;font-size:17px}
 form select,form input{min-height:44px;font-size:16px;border:1px solid var(--gold);border-radius:10px;background:light-dark(#fff,#24211a);padding:0 10px;max-width:60%}
 form input{width:9em}
+form label[hidden]{display:none}
 .row{display:flex;justify-content:center;margin-top:12px}.row button{padding:0 40px}
 .credit{font-size:13px;color:var(--muted);margin:14px 0 0;line-height:1.7}
 .credit a{color:var(--green)}
